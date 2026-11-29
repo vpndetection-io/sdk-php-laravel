@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 2.3.7 - 2026-11-29
+
+### Features
+
+- Require vpndetection/vpndetection 4.23.0: an answer without is_vpn reads ([`eef1a44`](https://github.com/vpndetection-io/sdk-php-laravel/commit/eef1a44dbe8cb33a43a58de42eb1809ea637861d))
+
 ## 2.3.6 - 2026-11-27
 
 ### Features
