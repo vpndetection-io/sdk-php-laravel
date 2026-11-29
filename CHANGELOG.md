@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.1 - 2026-11-29
+
+### Features
+
+- Require vpndetection 5.1.0: a capped answer raises CapReachedException ([`fa0b581`](https://github.com/vpndetection-io/sdk-php-laravel/commit/fa0b58135e5e4e36da5110b0f1634b5061b7b3e2))
+
 ## 3.0.0 - 2026-11-29
 
 ### Breaking changes
