@@ -29,6 +29,12 @@ return [
 
     'on_missing_field' => 'warn',
 
+    // Where an error-level message goes when a lookup is capped: the organization's lookups with
+    // every field are used, so the lookup raised quota_exceeded and the request passed with no
+    // answer attached (or was refused, with fail_closed). At most one a minute. Null writes it to
+    // Laravel's log at error level; a callable takes the message.
+    'on_error' => null,
+
     // Send each request's own User-Agent with its lookup, and never refuse a request
     // whose answer says a crawler's operator vouches for this address (a userAgent
     // verdict of 'verified'), whatever block_condition matches. Only an answer with

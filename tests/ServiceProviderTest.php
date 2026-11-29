@@ -40,6 +40,46 @@ final class ServiceProviderTest extends TestCase
         $app['config']->set('vpndetection.block_condition', ['isVpn' => true]);
     }
 
+    public function testACappedLookupGoesToLaravelsLogAtErrorLevelUnlessOnErrorIsSet(): void
+    {
+        $body = [
+            'ip' => self::PUBLIC_IP, 'is_relay' => false, 'is_tor' => false, 'cap_reached' => true,
+        ];
+        $stub = new Stub(Stub::lookups([self::PUBLIC_IP => ['status' => 200, 'body' => $body]]));
+        $this->app['config']->set('vpndetection.client', new Client(
+            new Options(cache: false, retries: 0, httpClient: $stub->client),
+        ));
+        $log = new class {
+            /** @var list<string> */
+            public array $errors = [];
+
+            public function error(string $message): void
+            {
+                $this->errors[] = $message;
+            }
+        };
+        $this->app->instance('log', $log);
+
+        $middleware = $this->app->make(VPNDetectionMiddleware::class);
+        foreach ([1, 2] as $n) {
+            $response = $middleware->handle(Request::create('/'), static fn (): Response => new Response('ok'));
+            self::assertSame(200, $response->getStatusCode(), "request {$n}: fails open");
+        }
+
+        self::assertCount(1, $log->errors, 'one error-level message');
+        self::assertStringContainsString('quota_exceeded', $log->errors[0]);
+
+        $taken = [];
+        $this->app['config']->set('vpndetection.on_error', static function (string $m) use (&$taken): void {
+            $taken[] = $m;
+        });
+        $this->app->forgetInstance(VPNDetectionMiddleware::class);
+        $this->app->make(VPNDetectionMiddleware::class)->handle(Request::create('/'), static fn (): Response => new Response('ok'));
+
+        self::assertCount(1, $taken, 'on_error takes the message');
+        self::assertCount(1, $log->errors, 'and Laravel\'s log is left alone');
+    }
+
     public function testAConfiguredConditionRefusesTheRequest(): void
     {
         $middleware = $this->app->make(VPNDetectionMiddleware::class);

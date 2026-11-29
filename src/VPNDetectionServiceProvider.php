@@ -29,7 +29,10 @@ final class VPNDetectionServiceProvider extends ServiceProvider
             unset($config['on_blocked']);
 
             return new VPNDetectionMiddleware(
-                new Core(self::options($config, self::store($app, $config['cache_store'] ?? null)), Selectors::default()),
+                new Core(
+                    self::options($config, self::store($app, $config['cache_store'] ?? null), self::logger($app)),
+                    Selectors::default(),
+                ),
                 $onBlocked,
             );
         });
@@ -49,7 +52,7 @@ final class VPNDetectionServiceProvider extends ServiceProvider
      *
      * @param array<string, mixed> $config
      */
-    private static function options(array $config, ?CacheInterface $store): Options
+    private static function options(array $config, ?CacheInterface $store, ?\Closure $logger): Options
     {
         return new Options(
             client: $config['client'] ?? null,
@@ -65,7 +68,22 @@ final class VPNDetectionServiceProvider extends ServiceProvider
             onWarn: $config['on_warn'] ?? null,
             cacheStore: $store,
             allowBots: (bool) ($config['allow_bots'] ?? false),
+            onError: $config['on_error'] ?? $logger,
         );
+    }
+
+    /**
+     * Where a capped lookup's `quota_exceeded` is reported: Laravel's logger, at error level, so it
+     * reaches whatever channel the app already watches.
+     */
+    private static function logger(Application $app): ?\Closure
+    {
+        if (!$app->bound('log')) {
+            return null;
+        }
+        return static function (string $message) use ($app): void {
+            $app['log']->error("[vpndetection] {$message}");
+        };
     }
 
     private static function store(Application $app, mixed $name): ?CacheInterface

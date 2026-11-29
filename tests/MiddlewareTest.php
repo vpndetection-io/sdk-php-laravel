@@ -301,14 +301,13 @@ final class MiddlewareTest extends TestCase
     }
 
     /**
-     * A free key's answer past its organization's full answers for the day leaves out `is_vpn`: a
-     * condition on `isVpn` is warned about and never blocks, while the same condition on an answer
-     * that serves it blocks.
+     * An answer that leaves out `is_vpn` (it reads null): a condition on `isVpn` is warned about and
+     * never blocks, while the same condition on an answer that serves it blocks.
      */
     public function testAnIsVpnTheAnswerLeavesOutIsReportedAndNeverBlocks(): void
     {
-        $basics = ['ip' => self::PUBLIC_IP, 'is_relay' => false, 'is_tor' => false, 'trial_expired' => true];
-        $served = ['ip' => self::PUBLIC_IP, 'is_vpn' => true, 'trial_expired' => false];
+        $basics = ['ip' => self::PUBLIC_IP, 'is_relay' => false, 'is_tor' => false];
+        $served = ['ip' => self::PUBLIC_IP, 'is_vpn' => true];
         foreach ([[$basics, 200, 1], [$served, 403, 0]] as [$body, $status, $warned]) {
             $warnings = [];
             $middleware = self::middleware(new MwOptions(
@@ -319,13 +318,72 @@ final class MiddlewareTest extends TestCase
                     $warnings[] = $m;
                 },
             ));
-            $why = isset($body['is_vpn']) ? 'on an answer that serves it' : 'past the day\'s full answers';
+            $why = isset($body['is_vpn']) ? 'on an answer that serves it' : 'on an answer that leaves it out';
             self::assertSame($status, self::pass($middleware, self::request())->getStatusCode(), $why);
             self::assertCount($warned, $warnings, $why);
             if ($warned > 0) {
                 self::assertStringContainsString('blockCondition names isVpn,', $warnings[0], $why);
             }
         }
+    }
+
+    /**
+     * A capped lookup is a failed lookup: the request passes with nothing attached and no condition
+     * evaluated (one on a member the basics lack would throw under `on_missing_field` throw),
+     * `fail_closed` refuses it, and an error-level message naming quota_exceeded goes out once however
+     * many requests are capped. An uncapped request logs nothing.
+     */
+    public function testACappedLookupIsAFailedLookupLoggedAtErrorLevel(): void
+    {
+        $case = self::corpus()['capped'];
+        $capped = (array) json_decode(
+            (string) file_get_contents(__DIR__ . '/../testdata/testdata.json'),
+            false,
+            512,
+            JSON_THROW_ON_ERROR
+        )->middleware->capped->body;
+
+        foreach ([false, true] as $failClosed) {
+            $logged = [];
+            $stub = self::serving($capped);
+            $middleware = self::middleware(new MwOptions(
+                client: new Client(new Options(cache: false, retries: 3, httpClient: $stub->client)),
+                ipSelector: fn (Request $r): string => $capped['ip'],
+                blockCondition: self::toIdiom($case['condition']),
+                failClosed: $failClosed,
+                onMissingField: 'throw',
+                onError: function (string $m) use (&$logged): void {
+                    $logged[] = $m;
+                },
+            ));
+            $why = $failClosed ? 'fail_closed' : 'fail open';
+
+            foreach ([1, 2, 3] as $n) {
+                $request = self::request();
+                $response = self::pass($middleware, $request);
+                $lookup = VPNDetectionMiddleware::lookup($request);
+
+                self::assertSame($failClosed ? 403 : 200, $response->getStatusCode(), "{$why}: request {$n}");
+                self::assertNull($lookup?->result, "{$why}: nothing is attached");
+                self::assertSame('quota_exceeded', $lookup?->error?->kind->value, $why);
+                self::assertTrue($lookup?->error?->result?->capReached, "{$why}: the error carries the basics");
+            }
+            self::assertCount(3, $stub->calls, "{$why}: a capped answer is never retried");
+            self::assertCount(1, $logged, "{$why}: one message however many requests are capped");
+            self::assertStringContainsString($case['expect']['log']['names'], $logged[0], $why);
+        }
+
+        $logged = [];
+        $uncapped = self::middleware(new MwOptions(
+            client: self::client(self::serving(['ip' => self::PUBLIC_IP, 'is_vpn' => false, 'cap_reached' => false])),
+            ipSelector: fn (Request $r): string => self::PUBLIC_IP,
+            blockCondition: ['isVpn' => true],
+            onError: function (string $m) use (&$logged): void {
+                $logged[] = $m;
+            },
+        ));
+        self::assertSame(200, self::pass($uncapped, self::request())->getStatusCode());
+        self::assertSame([], $logged, 'an uncapped request logs nothing');
     }
 
     public function testCorpusRefusesAConditionThatConstrainsNothing(): void
