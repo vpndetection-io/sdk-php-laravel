@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 return [
-    // Your API key. Without one a lookup leaves out the hosting, CDN and proxy
-    // flags, so this is what makes the middleware usable in production.
+    // Your API key: create a free one in the console. A free key answers the core answer on
+    // its organization's quota; the Data plan answers every field, the hosting, CDN and proxy
+    // flags among them.
     'api_key' => env('VPNDETECTION_API_KEY'),
 
     // What to block on, in the shape of a Result. Leave it null to only enrich the
@@ -29,17 +30,17 @@ return [
 
     'on_missing_field' => 'warn',
 
-    // Where an error-level message goes when a lookup is capped: the organization's lookups with
-    // every field are used, so the lookup raised quota_exceeded and the request passed with no
-    // answer attached (or was refused, with fail_closed). At most one a minute. Null writes it to
+    // Where an error-level message goes when a lookup's answer carries cap_reached true (none
+    // does today): the lookup raised quota_exceeded and the request passed with no answer
+    // attached (or was refused, with fail_closed). At most one a minute. Null writes it to
     // Laravel's log at error level; a callable takes the message.
     'on_error' => null,
 
     // Send each request's own User-Agent with its lookup, and never refuse a request
     // whose answer says a crawler's operator vouches for this address (a userAgent
     // verdict of 'verified'), whatever block_condition matches. Only an answer with
-    // every field carries the verdict, so without a paid key nothing is let through
-    // by it. Off by default: on, answers are cached per address and user agent.
+    // every field, on a paid plan, carries the verdict, so on the free plan nothing is
+    // let through by it. Off by default: on, answers are cached per address and user agent.
     'allow_bots' => false,
 
     // The store from config/cache.php that answers are kept in between requests: under

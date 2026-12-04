@@ -73,7 +73,7 @@ final class VPNDetectionServiceProvider extends ServiceProvider
     }
 
     /**
-     * Where a capped lookup's `quota_exceeded` is reported: Laravel's logger, at error level, so it
+     * Where a `quota_exceeded` carrying an answer is reported: Laravel's logger, at error level, so it
      * reaches whatever channel the app already watches.
      */
     private static function logger(Application $app): ?\Closure
