@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.4 - 2026-12-06
+
+### Fixes
+
+- Require vpndetection/vpndetection 5.2.2: a bad batch entry or build is refused ([`a5e8c4e`](https://github.com/vpndetection-io/sdk-php-laravel/commit/a5e8c4ebaea73026e233aa990745cb88a635343d))
+
 ## 3.0.3 - 2026-12-05
 
 ### Fixes
