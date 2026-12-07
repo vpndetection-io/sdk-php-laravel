@@ -71,7 +71,7 @@ Set `allow_bots` and the middleware sends each request's own `User-Agent` with i
 'block_condition' => ['isHosting' => true],
 ```
 
-With it on, a condition can also refuse a forged crawler: `['userAgent' => ['verdict' => 'spoofed']]`. Any other agent, or none, is not sent, since its verdict could only be `not_bot`. One address is looked up with at most four crawler agents an hour, remembered in the app's cache store (`cache_store`) so the bound holds under PHP-FPM too: past those its lookup sends none, and a request passes as a crawler only where the answer's `bot.verified` is true. Only an answer with every field, on a paid plan, carries the verdict, and `bot` is a paid member too, so an app on the free plan gets no bot pass and nothing is let through by it; the middleware warns once when an agent was sent and the answer had no verdict. Off by default, since on, answers are cached per address and user agent rather than per address.
+With it on, a condition can also refuse a forged crawler: `['userAgent' => ['verdict' => 'spoofed']]`. Any other agent, or none, is not sent, since its verdict could only be `not_bot`. One address is looked up with at most four crawler agents an hour, remembered in the app's cache store (`cache_store`) so the bound holds under PHP-FPM too: past those its lookup sends none, and a request passes as a crawler only where the answer's `bot.verified` is true. Only an answer with every field, on a paid plan, carries the verdict, and `bot` is a paid member too, so an app on the free plan gets no bot pass and nothing is let through by it; the middleware warns, at most once an hour, when an agent was sent and the answer had no verdict. Off by default, since on, answers are cached per address and user agent rather than per address.
 
 ## Where the client address comes from
 
@@ -96,7 +96,7 @@ If the address resolves to a private one, the middleware says so once each time 
 
 The request is let through, and the reason is on the answer's `error`. Our outage should not become yours, so a network failure, an exhausted quota or a rejected key all fail open. Set `fail_closed` to block instead. Private addresses are answered locally and never fail, so this will not lock you out in development.
 
-A spent quota is a failed lookup. The API answers one with a `429`, which the SDK raises as `quota_exceeded`, so the request is let through with no answer attached and no `block_condition` evaluated (`fail_closed` refuses it), and the reason is on the answer's `error`. The middleware logs it at error level, naming `quota_exceeded`, at most once a minute. An answer whose `cap_reached` is true (none is today) fails the same way, with the answer on the error's `result`. Set `on_error` to a callable to take the message yourself; by default it goes to Laravel's log.
+A spent quota is a failed lookup. The API answers one with a `429`, which the SDK raises as `quota_exceeded`, so the request is let through with no answer attached and no `block_condition` evaluated (`fail_closed` refuses it), and the reason is on the answer's `error`. The middleware logs it at error level, naming `quota_exceeded`, at most once a minute across requests, which it holds in the cache store (`cache_store`: your default store unless you name another), since PHP-FPM builds the application for every request; with `cache_store` set to `false` the minute is per request. An answer whose `cap_reached` is true (none is today) fails the same way, with the answer on the error's `result`. Set `on_error` to a callable to take the message yourself; by default it goes to Laravel's log.
 
 ## Cost and latency
 
@@ -114,7 +114,7 @@ The free plan leaves out `isHosting`, `isCdn`, the five proxy flags (`isIspproxy
 $lookup->result->isHosting ?? false   // when you only want the flag
 ```
 
-A `block_condition` naming a member your plan does not serve can never match, `isBot` and `asn.type` included, so the middleware warns, once each time the application boots, instead of failing silently. Set `on_missing_field` to `throw` to make it an error.
+A `block_condition` naming a member your plan does not serve can never match, `isBot` and `asn.type` included, so the middleware warns, at most once an hour across requests through the cache store (`cache_store`; once per request with it set to `false`), instead of failing silently. Set `on_missing_field` to `throw` to make it an error.
 
 ## Other Libraries
 

@@ -30,9 +30,10 @@ return [
 
     'on_missing_field' => 'warn',
 
-    // Where an error-level message goes when a lookup's answer carries cap_reached true (none
-    // does today): the lookup raised quota_exceeded and the request passed with no answer
-    // attached (or was refused, with fail_closed). At most one a minute. Null writes it to
+    // Where an error-level message goes when the key is past its quota: a 429 (or an answer
+    // carrying cap_reached true, none does today) raised quota_exceeded and the request passed
+    // with no answer attached (or was refused, with fail_closed). At most one a minute across
+    // requests, held in cache_store below (per request when that is false). Null writes it to
     // Laravel's log at error level; a callable takes the message.
     'on_error' => null,
 
@@ -45,6 +46,7 @@ return [
 
     // The store from config/cache.php that answers are kept in between requests: under
     // PHP-FPM the client, and a cache of its own, lasts one request. Null is your
-    // default store; false keeps answers in the client alone.
+    // default store; false keeps answers in the client alone. It also holds the once-a-minute
+    // error log and the once-an-hour warnings across requests, which false holds per request.
     'cache_store' => null,
 ];
