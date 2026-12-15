@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     // Your API key: create a free one in the console. A free key answers the core answer on
-    // its organization's quota; the Data plan answers every field, the hosting, CDN and proxy
+    // its organization's quota; a paid plan answers more fields, the hosting, CDN and proxy
     // flags among them.
     'api_key' => env('VPNDETECTION_API_KEY'),
 
@@ -39,8 +39,8 @@ return [
 
     // Send each request's own User-Agent with its lookup, and never refuse a request
     // whose answer says a crawler's operator vouches for this address (a userAgent
-    // verdict of 'verified'), whatever block_condition matches. Only an answer with
-    // every field, on a paid plan, carries the verdict, so on the free plan nothing is
+    // verdict of 'verified'), whatever block_condition matches. Only an answer from
+    // a plan that answers user_agent carries the verdict, so on the free plan nothing is
     // let through by it. Off by default: on, answers are cached per address and user agent.
     'allow_bots' => false,
 
