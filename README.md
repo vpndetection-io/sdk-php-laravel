@@ -15,7 +15,7 @@ composer require vpndetection/laravel
 
 Requires PHP 8.2 or newer and Laravel 10, 11, 12 or 13.
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.vpndetection.io) and set it as `VPNDETECTION_API_KEY`. A free key answers the core answer on its organization's quota: `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status. Past the quota, each lookup fails as `quota_exceeded` until the quota resets ([When a lookup fails](#when-a-lookup-fails)). A paid plan answers more fields, at the volume you need ([pricing](https://vpndetection.io/pricing)), among them the hosting, CDN and proxy flags and the provider behind each flag.
+**Start with a free API key**, no card needed: create one in the [console](https://app.vpndetection.io) and set it as `VPNDETECTION_API_KEY`. A free key returns the core fields on its organization's quota: `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status. Past the quota, each lookup fails as `quota_exceeded` until the quota resets ([When a lookup fails](#when-a-lookup-fails)). A paid plan answers more fields, at the volume you need ([pricing](https://vpndetection.io/pricing)), among them the hosting, CDN and proxy flags and the provider behind each flag.
 
 The service provider is auto-discovered. Publish the config and register the middleware:
 
