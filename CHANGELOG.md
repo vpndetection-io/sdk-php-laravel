@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.7 - 2026-12-19
+
+### Fixes
+
+- Require vpndetection 5.2.4: guzzle 7.19.1 or 8.8.1 ([`9c6f4c3`](https://github.com/vpndetection-io/sdk-php-laravel/commit/9c6f4c34e1efb2d765ffc7d1c82c4d4a9a249c16))
+
 ## 3.0.6 - 2026-12-08
 
 ### Fixes
