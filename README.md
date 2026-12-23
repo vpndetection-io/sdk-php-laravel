@@ -3,122 +3,215 @@
 [![Packagist](https://img.shields.io/packagist/v/vpndetection/laravel.svg)](https://packagist.org/packages/vpndetection/laravel)
 [![license](https://img.shields.io/packagist/l/vpndetection/laravel.svg)](LICENSE)
 
-The official Laravel middleware for the [VPNDetection](https://vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel) API: it checks each visitor's IP for VPN, Tor and proxy use, and can block them with a 403.
-
-It classifies the visitor behind each request as VPN, residential proxy, Tor, hosting, CDN or relay, and hands the answer to your code. Blocking is opt-in.
+Laravel middleware that tells a route whether its visitor came through a VPN, Tor or a proxy, with a config file for what to refuse. It is [VPNDetection](https://vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel)'s official package, and until you change that file it refuses nobody.
 
 ## Getting Started
 
 ```bash
 composer require vpndetection/laravel
-```
-
-Requires PHP 8.2 or newer and Laravel 10, 11, 12 or 13.
-
-**Start with a free API key**, no card needed: create one in the [console](https://app.vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel) and set it as `VPNDETECTION_API_KEY`. A free key returns the core fields on its organization's quota: `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status. Past the quota, each lookup fails as `quota_exceeded` until the quota resets ([When a lookup fails](#when-a-lookup-fails)). A paid plan answers more fields, at the volume you need ([pricing](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel)), among them the hosting, CDN and proxy flags and the provider behind each flag.
-
-The service provider is auto-discovered. Publish the config and register the middleware:
-
-```bash
 php artisan vendor:publish --tag=vpndetection-config
 ```
 
+It runs on Laravel 10 to 13 with PHP 8.2 or newer. If Composer picks a 2.x release, an older Guzzle in your lock file is the reason, and `composer require vpndetection/laravel -W` gets you the current one.
+
+Set `VPNDETECTION_API_KEY` in your `.env` to an API key ([a free one](https://app.vpndetection.io/auth/signup?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel) will do, no card needed), then give the middleware a short name. On Laravel 10 that goes into `$middlewareAliases` in `app/Http/Kernel.php`.
+
 ```php
-// bootstrap/app.php (Laravel 11+)
-->withMiddleware(function (Middleware $middleware) {
-    $middleware->append(\VPNDetection\Laravel\VPNDetectionMiddleware::class);
+// bootstrap/app.php
+use VPNDetection\Laravel\VPNDetectionMiddleware;
+
+->withMiddleware(function (Middleware $middleware): void {
+    $middleware->alias(['visitor' => VPNDetectionMiddleware::class]);
 })
 ```
 
-Set `VPNDETECTION_API_KEY` in your `.env`.
+Say you pay your customers a bonus for each friend they bring. Some of them bring themselves, over and over, each time from a new address. So the route to watch is the one where an invitation is accepted:
 
 ```php
+// routes/web.php
+Route::post('/invites/accept', AcceptInvite::class)->middleware('visitor');
+```
+
+```php
+// app/Http/Controllers/AcceptInvite.php
+namespace App\Http\Controllers;
+
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use VPNDetection\Laravel\VPNDetectionMiddleware;
 
-Route::get("/", function (Request $request) {
-    $lookup = VPNDetectionMiddleware::lookup($request);
-    return $lookup?->result?->isVpn ? "Hello, VPN user" : "Hello";
+class AcceptInvite extends Controller
+{
+    public function __invoke(Request $request): JsonResponse
+    {
+        return response()->json(['bonus' => match ($this->decide($request)) {
+            'allow' => 'paid today',
+            'limit' => 'paid after the first order',
+            'record' => 'paid tomorrow',
+        }]);
+    }
+
+    private function decide(Request $request): string
+    {
+        $found = VPNDetectionMiddleware::lookup($request);
+        $friend = $found?->result;
+        if ($friend === null) {
+            Log::error('invite not checked', ['address' => $found?->ip, 'why' => $found?->error?->kind->value]);
+
+            return 'record';
+        }
+
+        return match (true) {
+            $friend->isRelay => 'allow',
+            $friend->isTor, $friend->isVpn => 'limit',
+            default => 'allow',
+        };
+    }
+}
+```
+
+`limit` keeps nobody out. A friend on a VPN joins like the others, and the bonus waits until they order something, which an invented friend never does. Friends on iCloud Private Relay, or in an office behind a company gateway, are `isRelay` and get theirs today. `record` is for the friend nobody could check. The log line keeps the address, so you have until tomorrow to look it up again.
+
+In a feature test you can be anyone. This one makes a real lookup, of an ExpressVPN server in Istanbul:
+
+```php
+$this->withServerVariables(['REMOTE_ADDR' => '168.222.67.123'])
+    ->postJson('/invites/accept')
+    ->assertJson(['bonus' => 'paid after the first order']);
+```
+
+## See what `$request->ip()` says in production
+
+That is the address the middleware looks up, and Laravel believes no proxy you haven't named:
+
+| Laravel runs on | Behind | `$request->ip()` is |
+| --- | --- | --- |
+| PHP-FPM | nginx or Apache alone | the visitor's, with nothing to set |
+| Octane | nginx | `127.0.0.1` |
+| either | a load balancer | the load balancer's, usually private |
+| either | a CDN | the CDN's, and public |
+
+In the second and third rows, no visitor is ever on a VPN, because a private address flags nobody. Once an hour PHP's own error log (not Laravel's) says that the address "is not a public address". Name your proxies and it stops (on Laravel 10 they go into `$proxies` in `app/Http/Middleware/TrustProxies.php`):
+
+```php
+$middleware->trustProxies(at: ['127.0.0.1', '10.0.0.0/8']);
+```
+
+With `at: '*'`, Laravel believes whoever connects, which is safe only if nobody can reach the app except through the proxy. Behind two proxies in a row it isn't enough, and every visitor looks like the outer one.
+
+A CDN's address comes with no warning at all. If Cloudflare is the only way in, take the visitor from its header with a class of your own, and name the method in `config/vpndetection.php` as `'ip_selector' => [App\Support\Visitor::class, 'address']`:
+
+```php
+namespace App\Support;
+
+use Illuminate\Http\Request;
+
+class Visitor
+{
+    public static function address(Request $request): ?string
+    {
+        return $request->header('CF-Connecting-IP') ?? $request->ip();
+    }
+}
+```
+
+**Keep closures out of that file.** With one in it, `php artisan config:cache` and `optimize` fail, and so does your deploy. `Selectors::header('CF-Connecting-IP')`, which comes with the package, returns a closure too. For other setups, see [the visitor's address](https://docs.vpndetection.io/get-started/visitor-address?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel).
+
+## Refuse before the controller runs
+
+If no route behind the middleware has any use for Tor, one line in `config/vpndetection.php` answers it with a `403`:
+
+```php
+'block_condition' => ['isTor' => true],
+```
+
+| A condition such as | Refuses |
+| --- | --- |
+| `[['isTor' => true], ['isPubproxy' => true]]` | either of the two, since a list means "or" (the second on [a plan that answers it](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel)) |
+| `['isVpn' => true, 'location' => ['country' => ['TR', 'NL']]]` | VPN addresses in Turkey and the Netherlands |
+| `['vpn' => ['provider' => 'expressvpn']]` | one service, on a plan that names it |
+| `['dcproxy' => ['hits' => ['gte' => 5]]]` | datacenter proxies seen five times or more, on a plan that counts them |
+
+A `false` is ignored in there, so "unless it is a relay" belongs in the controller. A condition of nothing but `false`, like `['isVpn' => false]`, would refuse the whole world, so the middleware won't start on one and its routes answer with a 500. Open one of them after you change the file. [Block conditions](https://docs.vpndetection.io/get-started/web-apps?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel) has the rest.
+
+For a page of your own, add `'on_blocked' => [App\Http\Refused::class, 'page']`, a static method that takes the request and what was found and returns a response.
+
+## Allow fewer tries from a hidden address
+
+`throttle` can use the answer as well, but Laravel sorts it ahead of most middleware, whatever the order on your route, and it would find no lookup there. Move it (from Laravel 11.31):
+
+```php
+// bootstrap/app.php
+use Illuminate\Routing\Middleware\ThrottleRequests;
+
+$middleware->prependToPriorityList(before: ThrottleRequests::class, prepend: VPNDetectionMiddleware::class);
+```
+
+```php
+// app/Providers/AppServiceProvider.php
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use VPNDetection\Laravel\VPNDetectionMiddleware;
+
+// in boot()
+RateLimiter::for('invites', function (Request $request) {
+    $friend = VPNDetectionMiddleware::lookup($request)?->result;
+    $hidden = ! $friend?->isRelay && ($friend?->isTor || $friend?->isVpn);
+
+    return Limit::perHour($hidden ? 3 : 20)->by($request->user()?->id ?: $request->ip());
 });
 ```
 
-By default nothing is blocked. Every request gets an answer and your own code decides what to do with it, since whether a VPN visitor is a problem depends on what they're doing.
+The route then takes `->middleware(['visitor', 'throttle:invites'])`. Count by account where you have one. Whoever hides their address can also change it.
 
-## Blocking
+## Name the routes that need it
 
-Set a `block_condition` and a matching request is answered with `403` and never reaches your code.
+`Route::middleware('visitor')->group(...)` covers several. Avoid `$middleware->append(...)`: it runs before the router, so you pay a lookup for every new address that asks for a page, `/wp-login.php` included.
 
-```php
-'block_condition' => ['isVpn' => true],
-```
+## Tell Googlebot from its imitators
 
-A condition is written in the shape of a `Result`, and only the members you name are considered. That lets it reach the evidence, not just the flags:
+With `'allow_bots' => true`, a request that claims to be a crawler is looked up together with its `User-Agent`. A real one is never refused, whatever your condition says, and `['userAgent' => ['verdict' => 'spoofed']]` as the condition refuses the ones that lie. It takes a plan that answers the verdict, and without one PHP's error log says so. Per address, up to four different agents an hour are asked about.
 
-```php
-['isVpn' => true, 'vpn' => ['provider' => 'nordvpn']]        // one provider
-['isResproxy' => true, 'resproxy' => ['hits' => ['gte' => 5]]]  // a numeric threshold
-['vpn' => ['confidence' => ['high', 'medium']]]              // any of these
-[['isTor' => true], ['isResproxy' => true]]                  // a list is OR
-```
+## The day your key stops working
 
-Values are matched by equality, strings without regard to case. A LIST means any-of. A map of `gte`/`gt`/`lte`/`lt` compares numbers, and every bound you give must hold, so two of them are a range. Members set to `false` or `null` are ignored, so a condition states the signals you act on; one that constrains nothing would match every request, and is refused when the middleware is built rather than silently blocking all your traffic.
+Every visitor gets in, no condition is tried, and `$found->error` knows why. `'fail_closed' => true` refuses everybody instead, on every route that has the middleware, which few apps can afford ([which ones](https://docs.vpndetection.io/get-started/production?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel)). Your own machine isn't locked out by it, since `127.0.0.1` is answered without asking us.
 
-A key in `config/vpndetection.php` that the middleware does not read does nothing, and a misspelled `block_condition` blocks nobody, so the middleware warns of each one, naming the nearest key (`Did you mean "block_condition"?`), at most once an hour across requests through the cache store (`cache_store`; once per request with it set to `false`). The app boots all the same. Set `on_warn` to a callable to take the message yourself; by default it goes to PHP's `error_log`.
+A used-up quota is written to Laravel's log as `quota_exceeded`, once a minute at most. **A wrong or revoked key isn't logged at all**, so log it yourself, as `decide` does. When you change the key in `.env`, run `config:cache` again, or production goes on with the old one.
 
-## Let a verified crawler through
+## What a visitor waits for
 
-Set `allow_bots` and the middleware sends each request's own `User-Agent` with its lookup when it names a crawler, so the answer says whose bot it names and whether this address bears that out. A request whose verdict is `verified`, a crawler its operator vouches for here, is never refused, whatever `block_condition` matches; its answer is still attached:
+The first request from an address waits for one lookup, 2.5 seconds at the longest, with no second try. The answer then stays in your app's cache for an hour, where other servers find it too if they share that cache. In a new app that is the `database` store (since Laravel 11), so it saves you the lookup and costs a query. `'cache_store' => 'redis'` moves the answers to Redis and leaves the rest of your cache alone. For millions of visitors a day, [a file on your own server](https://docs.vpndetection.io/get-started/api-or-database?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel) needs no lookups at all.
 
-```php
-'allow_bots' => true,
-'block_condition' => ['isHosting' => true],
-```
+## Keys of `config/vpndetection.php`
 
-With it on, a condition can also refuse a forged crawler: `['userAgent' => ['verdict' => 'spoofed']]`. Any other agent, or none, is not sent, since its verdict could only be `not_bot`. One address is looked up with at most four crawler agents an hour, remembered in the app's cache store (`cache_store`) so the bound holds under PHP-FPM too: past those its lookup sends none, and a request passes as a crawler only where the answer's `bot.verified` is true. Not every plan answers the verdict ([pricing](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel)), and `bot` is a paid member too, so on a key whose plan answers neither, the app gets no bot pass and nothing is let through by it; the middleware warns, at most once an hour, when an agent was sent and the answer had no verdict. Off by default, since on, answers are cached per address and user agent rather than per address.
+| Key | Default | What it changes |
+| --- | --- | --- |
+| `api_key` | `env('VPNDETECTION_API_KEY')` | your key |
+| `block_condition` | `null` | whom to refuse |
+| `on_blocked` | a JSON `403` | what they get |
+| `ip_selector` | `$request->ip()` | whose address is looked up |
+| `skip` | no request | a method that returns `true` for requests to leave alone; `lookup()` is `null` there |
+| `timeout`, `retries` | `2.5`, `0` | seconds a visitor may wait, and further attempts |
+| `cache_store` | your default store | where answers stay; `false` forgets them after the request |
+| `fail_closed` | `false` | refuse when no answer comes |
+| `allow_bots` | `false` | let proven crawlers past the condition |
+| `on_missing_field` | `'warn'` | what a condition on a field outside your plan does: `'warn'`, `'ignore'` or `'throw'` |
+| `on_warn`, `on_error` | PHP's error log, Laravel's log | where warnings and the used-up quota go |
+| `base_url` | our API | a stand-in to rehearse failures with |
+| `client` | made from these keys | a `VPNDetection\Client`, to set in a test |
 
-## Where the client address comes from
+A key it doesn't know is named in a warning with the nearest one it does, and changes nothing. So a misspelled `block_condition` refuses nobody.
 
-Get this setting right, or none of the above works.
+## What `null` tells you
 
-By default the middleware uses `$request->ip()`, which honours Laravel's own `TrustProxies` middleware. That is the right fix behind a load balancer: set `TrustProxies` to the proxies actually in front of you and `ip()` walks the chain for you. Without it, and behind one, every visitor looks like the load balancer, and that is the address that gets checked: VPN visitors pass unnoticed, and if it is a hosting address, a hosting rule blocks everyone. A load balancer in your own network usually has a private address, which the middleware answers locally without a lookup, flagging nobody and logging a warning.
-
-For an edge that writes the address into its own header, name the header:
-
-```php
-// config/vpndetection.php
-'ip_selector' => \VPNDetection\Laravel\Selectors::header('CF-Connecting-IP'),
-```
-
-That header is read from every connection, whatever your proxy settings, so name it only when your edge is the one way in: let only its published address ranges reach the app, or have your own proxy drop the header from every other connection. Otherwise a visitor who reaches the app directly picks the address that gets looked up.
-
-`\VPNDetection\Laravel\Selectors::xff()` reads `X-Forwarded-For` directly. The left-most entry is whatever the caller sent, since proxies append to that header, so trust it only when an edge you control overwrites it. If you know how many proxies sit in front, count from the right instead: `Selectors::xff(1)` is the address your nearest proxy saw.
-
-Anything else, pass your own callable. It receives the request and returns an address.
-
-If the address resolves to a private one, the middleware says so once each time the application boots, which under PHP-FPM is every request. That is expected locally and is the signal to fix your configuration anywhere else.
-
-## When a lookup fails
-
-The request is let through, and the reason is on the answer's `error`. Our outage should not become yours, so a network failure, an exhausted quota or a rejected key all fail open. Set `fail_closed` to block instead. Private addresses are answered locally and never fail, so this will not lock you out in development.
-
-A spent quota is a failed lookup. The API answers one with a `429`, which the SDK raises as `quota_exceeded`, so the request is let through with no answer attached and no `block_condition` evaluated (`fail_closed` refuses it), and the reason is on the answer's `error`. The middleware logs it at error level, naming `quota_exceeded`, at most once a minute across requests, which it holds in the cache store (`cache_store`: your default store unless you name another), since PHP-FPM builds the application for every request; with `cache_store` set to `false` the minute is per request. An answer whose `cap_reached` is true (none is today) fails the same way, with the answer on the error's `result`. Set `on_error` to a callable to take the message yourself; by default it goes to Laravel's log.
-
-## Cost and latency
-
-Answers are cached for an hour in your app's default cache store, keyed by a hash of your API key and the visitor's address, so a returning visitor costs nothing even under PHP-FPM, where the application is built afresh for every request. Private addresses never leave the process. A lookup is one request to our API, bounded at 2.5 seconds by default and not retried: on a request path, failing open fast beats holding a visitor while we retry.
-
-Name another store from `config/cache.php` with `cache_store`, or set it to `false` to keep answers in the client alone, which under PHP-FPM lasts one request.
-
-Beyond a few million distinct visitors a day, stop calling the API per request: [download the dataset](https://vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel#databases) and look addresses up locally instead.
-
-## Absent is not false
-
-The free plan leaves out `isHosting`, `isCdn`, the five proxy flags (`isIspproxy` and `ispproxy` among them), `isBot` and the AS's type, and of the detail behind each flag it answers only Tor's and relay's. A property your plan does not include is `null`, which means "not in your plan" rather than "checked, and no", and so is `isVpn` wherever an answer leaves it out.
+A field outside your plan is `null`, which an `if` takes for a no. PHP's error log names it once an hour if your condition relies on it. Your controllers get no such help, so know [what your plan answers](https://docs.vpndetection.io/get-started/plans-and-fields?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel#a-missing-field-is-not-false).
 
 ```php
-$lookup->result->isHosting ?? false   // when you only want the flag
+$friend->isHosting;             // null with a free key, whoever it is
+$friend->isHosting === false;   // true only if somebody checked
 ```
-
-A `block_condition` naming a member your plan does not serve can never match, `isBot` and `asn.type` included, so the middleware warns, at most once an hour across requests through the cache store (`cache_store`; once per request with it set to `false`), instead of failing silently. Set `on_missing_field` to `throw` to make it an error.
 
 ## Other Libraries
 
