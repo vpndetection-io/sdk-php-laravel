@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.10 - 2026-12-23
+
+### Fixes
+
+- Require vpndetection 5.2.7: allowBots remembers only a public address ([`7e2c5f7`](https://github.com/vpndetection-io/sdk-php-laravel/commit/7e2c5f7146d75ddbf5aac1d9fca97d4fdbab00ab))
+
 ## 3.0.9 - 2026-12-22
 
 ### Fixes
