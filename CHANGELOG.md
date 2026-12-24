@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.11 - 2026-12-24
+
+### Features
+
+- Require vpndetection 5.3.0: a refused key and a failed lookup are logged, and a long User-Agent no longer gets past a block ([`e0e255d`](https://github.com/vpndetection-io/sdk-php-laravel/commit/e0e255de045e6a551dc97d8f7e634de29e8f7f2e))
+
+### Fixes
+
+- Selectors::header() and Selectors::xff() work with config:cache ([`f489889`](https://github.com/vpndetection-io/sdk-php-laravel/commit/f48988925788563ee82bd49c0315e8ad000c4f29))
+
 ## 3.0.10 - 2026-12-23
 
 ### Fixes
