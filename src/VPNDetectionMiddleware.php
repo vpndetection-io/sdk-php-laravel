@@ -19,7 +19,7 @@ use VPNDetection\Middleware\Lookup;
  *
  * Without a `block_condition` this only enriches the request and never refuses one,
  * leaving the decision to your own controllers: the answer is on
- * `$request->attributes->get('vpndetection')`, or `VPNDetection::lookup($request)`.
+ * `$request->attributes->get('vpndetection')`, or `VPNDetectionMiddleware::lookup($request)`.
  */
 final class VPNDetectionMiddleware
 {

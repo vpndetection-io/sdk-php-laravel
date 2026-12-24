@@ -12,7 +12,11 @@ return [
     // request and decide in your own controllers.
     //
     //   'block_condition' => ['isVpn' => true],
-    //   'block_condition' => ['isResproxy' => true, 'resproxy' => ['hits' => ['gte' => 5]]],
+    //   'block_condition' => [['isVpn' => true], ['isTor' => true]],
+    //   'block_condition' => ['isDcproxy' => true, 'dcproxy' => ['hits' => ['gte' => 5]]],
+    //
+    // A rule on residential proxies or hosting also refuses people on iCloud Private Relay, Apple's
+    // service for iPhone and Mac users. Keep such a rule in your own code, and test isRelay first.
     'block_condition' => null,
 
     // Seconds a lookup may hold the request, and how many times to retry. Both are set
