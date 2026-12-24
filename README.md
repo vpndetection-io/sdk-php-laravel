@@ -116,7 +116,7 @@ class Visitor
 }
 ```
 
-**Keep closures out of that file.** With one in it, `php artisan config:cache` and `optimize` fail, and so does your deploy. `Selectors::header('CF-Connecting-IP')` and `Selectors::xff()`, which come with the package, are safe there. For other setups, see [the visitor's address](https://docs.vpndetection.io/get-started/visitor-address?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel).
+**Keep closures out of that file.** With one in it, `php artisan config:cache` and `optimize` fail, and so does your deploy. `Selectors::header('CF-Connecting-IP')` and `Selectors::xff(1)`, which come with the package, can go there too. Give `xff()` the number of proxies in front of your app. With none, or more than the header lists, it takes the left-most `X-Forwarded-For` entry, which the visitor can write. For other setups, see [the visitor's address](https://docs.vpndetection.io/get-started/visitor-address?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel).
 
 ## Refuse before the controller runs
 
@@ -160,7 +160,9 @@ RateLimiter::for('invites', function (Request $request) {
     $friend = VPNDetectionMiddleware::lookup($request)?->result;
     $hidden = ! $friend?->isRelay && ($friend?->isTor || $friend?->isVpn);
 
-    return Limit::perHour($hidden ? 3 : 20)->by($request->user()?->id ?: $request->ip());
+    return Limit::perHour($hidden ? 3 : 20)->by(
+        $request->user()?->id ?: VPNDetectionMiddleware::lookup($request)?->ip ?? $request->ip()
+    );
 });
 ```
 
