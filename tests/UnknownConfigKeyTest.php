@@ -154,6 +154,8 @@ final class UnknownConfigKeyTest extends TestCase
 
     public function testTheShippedConfigAloneWarnsOfNothing(): void
     {
+        // What the config reads from VPNDETECTION_API_KEY: with none, the middleware warns of it.
+        $this->app['config']->set('vpndetection.api_key', 'k');
         $this->app['config']->set('vpndetection.on_warn', null);
         $this->app['config']->set('vpndetection.client', null);
         $this->app['config']->set('vpndetection.cache_store', null);

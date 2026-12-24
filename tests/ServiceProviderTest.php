@@ -80,6 +80,38 @@ final class ServiceProviderTest extends TestCase
         self::assertCount(1, $log->errors, 'and Laravel\'s log is left alone');
     }
 
+    public function testWithNoKeyBuildingTheMiddlewareWarnsOnce(): void
+    {
+        $noKey = json_decode(
+            (string) file_get_contents(__DIR__ . '/../testdata/testdata.json'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        )['middleware']['noKey'];
+        $warnings = [];
+        $this->app['config']->set('vpndetection.client', null);
+        $this->app['config']->set('vpndetection.cache_store', false);
+        $this->app['config']->set('vpndetection.on_warn', function (string $m) use (&$warnings): void {
+            $warnings[] = $m;
+        });
+
+        foreach ($noKey['keys'] as $key) {
+            $warnings = [];
+            $this->app['config']->set('vpndetection.api_key', $key);
+            $this->app->forgetInstance(VPNDetectionMiddleware::class);
+            $this->app->make(VPNDetectionMiddleware::class);
+
+            self::assertCount($noKey['warnings'], $warnings, var_export($key, true));
+            self::assertStringContainsString($noKey['names'], $warnings[0]);
+        }
+
+        $warnings = [];
+        $this->app['config']->set('vpndetection.api_key', 'k');
+        $this->app->forgetInstance(VPNDetectionMiddleware::class);
+        $this->app->make(VPNDetectionMiddleware::class);
+        self::assertSame([], $warnings);
+    }
+
     public function testAConfiguredConditionRefusesTheRequest(): void
     {
         $middleware = $this->app->make(VPNDetectionMiddleware::class);

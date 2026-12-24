@@ -432,11 +432,11 @@ final class MiddlewareTest extends TestCase
         }
     }
 
+    // Nor a refused key, which is an error of its own.
     public function testAFailureThatIsNotAQuotaLogsNothingAtErrorLevel(): void
     {
         foreach ([
             'an outage' => [500, [], ['error' => 'boom']],
-            'a rejected key' => [401, [], ['error' => 'invalid API key']],
             'a throttle' => [429, ['Retry-After' => '1'], ['error' => 'slow down']],
         ] as $why => [$status, $headers, $body]) {
             $logged = [];

@@ -178,7 +178,7 @@ With `'allow_bots' => true`, a request that claims to be a crawler is looked up 
 
 Every visitor gets in, no condition is tried, and `$found->error` knows why. `'fail_closed' => true` refuses everybody instead, on every route that has the middleware, which few apps can afford ([which ones](https://docs.vpndetection.io/get-started/production?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel)). Your own machine isn't locked out by it, since `127.0.0.1` is answered without asking us.
 
-A used-up quota is written to Laravel's log as `quota_exceeded`, once a minute at most. **A wrong or revoked key isn't logged at all**, so log it yourself, as `decide` does. When you change the key in `.env`, run `config:cache` again, or production goes on with the old one.
+A used-up quota is written to Laravel's log as `quota_exceeded`, and a wrong or revoked key as `unauthorized` or `forbidden`, each once a minute at most. A failure that passes by itself (`network`, `server_error`, `rate_limited`) goes to PHP's error log, and so does a warning when no key reached the middleware at all. When you change the key in `.env`, run `config:cache` again, or production goes on with the old one.
 
 ## What a visitor waits for
 
@@ -198,7 +198,7 @@ The first request from an address waits for one lookup, 2.5 seconds at the longe
 | `fail_closed` | `false` | refuse when no answer comes |
 | `allow_bots` | `false` | let proven crawlers past the condition |
 | `on_missing_field` | `'warn'` | what a condition on a field outside your plan does: `'warn'`, `'ignore'` or `'throw'` |
-| `on_warn`, `on_error` | PHP's error log, Laravel's log | where warnings and the used-up quota go |
+| `on_warn`, `on_error` | PHP's error log, Laravel's log | where warnings go, and errors such as a used-up quota or a refused key |
 | `base_url` | our API | a stand-in to rehearse failures with |
 | `client` | made from these keys | a `VPNDetection\Client`, to set in a test |
 
