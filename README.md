@@ -116,7 +116,7 @@ class Visitor
 }
 ```
 
-**Keep closures out of that file.** With one in it, `php artisan config:cache` and `optimize` fail, and so does your deploy. `Selectors::header('CF-Connecting-IP')`, which comes with the package, returns a closure too. For other setups, see [the visitor's address](https://docs.vpndetection.io/get-started/visitor-address?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel).
+**Keep closures out of that file.** With one in it, `php artisan config:cache` and `optimize` fail, and so does your deploy. `Selectors::header('CF-Connecting-IP')` and `Selectors::xff()`, which come with the package, are safe there. For other setups, see [the visitor's address](https://docs.vpndetection.io/get-started/visitor-address?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel).
 
 ## Refuse before the controller runs
 
