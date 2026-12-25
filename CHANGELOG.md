@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.12 - 2026-12-25
+
+### Features
+
+- Require vpndetection 5.4.0: text that is no IP address is refused, and Lookup says when an agent was withheld ([`b77b7d7`](https://github.com/vpndetection-io/sdk-php-laravel/commit/b77b7d77e3497e5fe5a2ac0ab1872763eee6e162))
+
+### Fixes
+
+- Refuse an on_blocked that cannot be called when the middleware is built ([`902feda`](https://github.com/vpndetection-io/sdk-php-laravel/commit/902feda73b1b827934c41ff665129fbf0a41a7d8))
+
 ## 3.0.11 - 2026-12-24
 
 ### Features
