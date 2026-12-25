@@ -27,6 +27,12 @@ final class VPNDetectionMiddleware
 
     public function __construct(private readonly Core $core, private readonly mixed $onBlocked)
     {
+        // One that cannot be called would fail every request it should refuse.
+        if (!is_callable($onBlocked)) {
+            throw new \InvalidArgumentException(
+                'vpndetection: on_blocked must be callable, got ' . get_debug_type($onBlocked)
+            );
+        }
     }
 
     public function handle(Request $request, Closure $next): Response

@@ -112,6 +112,24 @@ final class ServiceProviderTest extends TestCase
         self::assertSame([], $warnings);
     }
 
+    public function testAnOnBlockedThatCannotBeCalledIsRefusedWhenTheMiddlewareIsBuilt(): void
+    {
+        foreach ([
+            'no_such_function', ['App\\Http\\Refused', 'page'], [self::class, 'noSuchMethod'], [self::class, 'getPackageProviders'],
+            self::class, true,
+        ] as $given) {
+            $this->app['config']->set('vpndetection.on_blocked', $given);
+            $this->app->forgetInstance(VPNDetectionMiddleware::class);
+            try {
+                $this->app->make(VPNDetectionMiddleware::class);
+                self::fail(var_export($given, true) . ' was taken');
+            } catch (\InvalidArgumentException $e) {
+                self::assertStringContainsString('on_blocked must be callable', $e->getMessage());
+            }
+        }
+        self::assertSame([], $this->stub->calls);
+    }
+
     public function testAConfiguredConditionRefusesTheRequest(): void
     {
         $middleware = $this->app->make(VPNDetectionMiddleware::class);
