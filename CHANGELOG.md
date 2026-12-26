@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.13 - 2026-12-26
+
+### Fixes
+
+- Require vpndetection 5.4.1: recognize 8 more crawlers, and refuse an answer missing a required member ([`b04f33d`](https://github.com/vpndetection-io/sdk-php-laravel/commit/b04f33d8ccddf9bbb176688ff0a32f4e74bc1b69))
+
 ## 3.0.12 - 2026-12-25
 
 ### Features
