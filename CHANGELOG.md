@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.14 - 2026-12-26
+
+### Fixes
+
+- Read a blank timeout as the default, and refuse one that is no number ([`5cdc6cd`](https://github.com/vpndetection-io/sdk-php-laravel/commit/5cdc6cd81ab097f5c56f3c52f354d67a2c8dc367))
+
 ## 3.0.13 - 2026-12-26
 
 ### Fixes
