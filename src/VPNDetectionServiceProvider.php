@@ -69,7 +69,7 @@ final class VPNDetectionServiceProvider extends ServiceProvider
             client: $config['client'] ?? null,
             apiKey: $config['api_key'] ?? null,
             baseUrl: $config['base_url'] ?? null,
-            timeout: (float) ($config['timeout'] ?? 2.5),
+            timeout: self::seconds($config['timeout'] ?? null),
             retries: (int) ($config['retries'] ?? 0),
             ipSelector: $config['ip_selector'] ?? null,
             blockCondition: $config['block_condition'] ?? null,
@@ -81,6 +81,22 @@ final class VPNDetectionServiceProvider extends ServiceProvider
             allowBots: (bool) ($config['allow_bots'] ?? false),
             onError: $config['on_error'] ?? $logger,
         );
+    }
+
+    /**
+     * The configured time limit in seconds. A blank one, which `env()` gives for a variable set to
+     * nothing, is the default, and anything else that is no number is refused: cast as it stood, a
+     * blank read as 0, which is no limit at all, and `500ms` as 500 seconds.
+     */
+    private static function seconds(mixed $timeout): float
+    {
+        if ($timeout === null || (is_string($timeout) && trim($timeout) === '')) {
+            return 2.5;
+        }
+        if (!is_numeric($timeout)) {
+            throw new \InvalidArgumentException('vpndetection: timeout must be a number of seconds');
+        }
+        return (float) $timeout;
     }
 
     /**
