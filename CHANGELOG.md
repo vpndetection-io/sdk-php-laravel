@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.15 - 2026-12-27
+
+### Fixes
+
+- Require vpndetection 5.4.2: recognize 4 more crawlers, log a base URL that answers 404, and keep secrets out of errors ([`c04a0f9`](https://github.com/vpndetection-io/sdk-php-laravel/commit/c04a0f91d66f0b383ec2b851e85eebde8c00377a))
+
 ## 3.0.14 - 2026-12-26
 
 ### Fixes
