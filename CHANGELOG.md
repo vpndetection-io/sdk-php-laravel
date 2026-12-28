@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.17 - 2026-12-28
+
+### Features
+
+- Require vpndetection 5.5.0: match on proxies, five more crawlers, long batch lines ([`309143f`](https://github.com/vpndetection-io/sdk-php-laravel/commit/309143fcf7eb3e3e02d1e3ae13b17703e03093ca))
+
 ## 3.0.16 - 2026-12-27
 
 ### Fixes
