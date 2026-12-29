@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Orchestra\Testbench\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 use VPNDetection\Client;
+use VPNDetection\Laravel\Selectors;
 use VPNDetection\Laravel\VPNDetectionMiddleware;
 use VPNDetection\Laravel\VPNDetectionServiceProvider;
 use VPNDetection\Options;
@@ -38,6 +39,16 @@ final class ServiceProviderTest extends TestCase
         ));
         $app['config']->set('vpndetection.ip_selector', static fn (Request $r): string => self::PUBLIC_IP);
         $app['config']->set('vpndetection.block_condition', ['isVpn' => true]);
+    }
+
+    /** Some proxies write a visitor's address with its port. Through Laravel's own router and kernel. */
+    public function testAVisitorsAddressWrittenWithItsPortIsStillRefused(): void
+    {
+        $this->app['config']->set('vpndetection.ip_selector', Selectors::header('CF-Connecting-IP'));
+        $this->app['router']->get('/gated', static fn (): string => 'ok')->middleware(VPNDetectionMiddleware::class);
+
+        $this->get('/gated', ['CF-Connecting-IP' => self::PUBLIC_IP . ':51234'])->assertForbidden();
+        self::assertSame(['/' . self::PUBLIC_IP], $this->stub->calls);
     }
 
     public function testACappedLookupGoesToLaravelsLogAtErrorLevelUnlessOnErrorIsSet(): void
