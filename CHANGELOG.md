@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.18 - 2026-12-29
+
+### Fixes
+
+- Require vpndetection 5.5.1: a visitor's address written with its port is read ([`54fecef`](https://github.com/vpndetection-io/sdk-php-laravel/commit/54fecefba5334b625f24533725b6e0d4dc989d65))
+
 ## 3.0.17 - 2026-12-28
 
 ### Features
