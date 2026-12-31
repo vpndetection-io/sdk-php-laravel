@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.0.19 - 2026-12-31
+
+### Fixes
+
+- Require vpndetection 5.5.2: an any-of entry that names nothing no longer blocks ([`39cd36a`](https://github.com/vpndetection-io/sdk-php-laravel/commit/39cd36abcd11e3607daed3da688b463890e58e64))
+- Refuse a retries setting that is no whole number ([`5715596`](https://github.com/vpndetection-io/sdk-php-laravel/commit/57155965a6f0925aac0e7b5f92ef8ee2e567fb36))
+
 ## 3.0.18 - 2026-12-29
 
 ### Fixes
