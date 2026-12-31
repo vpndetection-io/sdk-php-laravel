@@ -70,7 +70,7 @@ final class VPNDetectionServiceProvider extends ServiceProvider
             apiKey: $config['api_key'] ?? null,
             baseUrl: $config['base_url'] ?? null,
             timeout: self::seconds($config['timeout'] ?? null),
-            retries: (int) ($config['retries'] ?? 0),
+            retries: self::attempts($config['retries'] ?? null),
             ipSelector: $config['ip_selector'] ?? null,
             blockCondition: $config['block_condition'] ?? null,
             failClosed: (bool) ($config['fail_closed'] ?? false),
@@ -97,6 +97,18 @@ final class VPNDetectionServiceProvider extends ServiceProvider
             throw new \InvalidArgumentException('vpndetection: timeout must be a number of seconds');
         }
         return (float) $timeout;
+    }
+
+    /** The configured retry count, read as the time limit is: cast as it stood, `twice` read as 0 and 1.5 as 1. */
+    private static function attempts(mixed $retries): ?int
+    {
+        if ($retries === null || (is_string($retries) && trim($retries) === '')) {
+            return null;
+        }
+        if (is_bool($retries) || filter_var($retries, FILTER_VALIDATE_INT) === false) {
+            throw new \InvalidArgumentException('vpndetection: retries must be a whole number');
+        }
+        return (int) $retries;
     }
 
     /**
