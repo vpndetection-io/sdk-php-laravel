@@ -12,7 +12,7 @@ composer require vpndetection/laravel
 php artisan vendor:publish --tag=vpndetection-config
 ```
 
-It runs on Laravel 10 to 13 with PHP 8.2 or newer. If Composer picks a 2.x release, an older Guzzle in your lock file is the reason, and `composer require vpndetection/laravel -W` gets you the current one.
+It runs on Laravel 10 to 13 with PHP 8.3 or newer. If Composer picks a 2.x release, an older Guzzle in your lock file is the reason, and `composer require vpndetection/laravel -W` gets you the current one.
 
 Set `VPNDETECTION_API_KEY` in your `.env` to an API key ([a free one](https://app.vpndetection.io/auth/signup?utm_source=readme&utm_medium=referral&utm_campaign=sdk-php-laravel) will do, no card needed), then give the middleware a short name. On Laravel 10 that goes into `$middlewareAliases` in `app/Http/Kernel.php`.
 
