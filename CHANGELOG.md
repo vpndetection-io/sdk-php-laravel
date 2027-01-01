@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.0.4 are described by their release commits.
 
+## 3.1.0 - 2027-01-01
+
+### Features
+
+- Require PHP 8.3 and vpndetection 5.6.0 so filtered lists of rules still block ([`5a14864`](https://github.com/vpndetection-io/sdk-php-laravel/commit/5a14864647e491a1e7ffda4dac0c0ecf60fdcee0))
+
+### Fixes
+
+- Accept retry counts such as 03 and 2.0 and respect a supplied client ([`78d20e0`](https://github.com/vpndetection-io/sdk-php-laravel/commit/78d20e05c6970780524a2f3fd458ba4966b45138))
+
 ## 3.0.19 - 2026-12-31
 
 ### Fixes
